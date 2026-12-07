@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Notes - Quản lý ghi chú</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f3f5fb;color:#252b40}
+.container{display:flex;min-height:100vh}
+.sidebar{width:245px;background:#202944;color:white;padding:25px 18px}
+.logo{font-size:23px;font-weight:bold;margin-bottom:35px;color:#8eb5ff}
+.sidebar h4{color:#aeb8d0;margin:25px 10px 12px}
+.nav{padding:13px;border-radius:9px;cursor:pointer;margin:5px 0}
+.nav:hover,.nav.active{background:#394967}
+.main{flex:1;padding:30px;min-width:0}
+.header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:25px;flex-wrap:wrap}
+.header h1{font-size:27px}
+button{border:none;padding:11px 16px;border-radius:8px;cursor:pointer;font-weight:bold}
+.primary{background:#547cf5;color:white}
+.primary:hover{background:#345de0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:25px}
+.stat{background:white;padding:20px;border-radius:13px;box-shadow:0 3px 12px #00000008}
+.stat h2{font-size:27px;color:#547cf5;margin-top:10px}
+.toolbar{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+input,textarea,select{padding:12px;border:1px solid #dce1ed;border-radius:8px;font-size:14px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:#547cf5}
+#search{flex:1;min-width:180px}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:17px}
+.note{background:white;border-radius:13px;padding:18px;box-shadow:0 3px 12px #00000008;border-top:4px solid #547cf5}
+.note h3{margin-bottom:10px;overflow-wrap:anywhere}
+.note p{color:#697187;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;min-height:65px}
+.note small{display:block;color:#9299aa;margin:12px 0}
+.note-actions{display:flex;gap:7px;flex-wrap:wrap}
+.note-actions button{padding:8px 10px;font-size:12px}
+.category{font-size:12px;background:#edf1ff;color:#547cf5;padding:5px 9px;border-radius:20px}
+.modal{display:none;position:fixed;inset:0;background:#0008;justify-content:center;align-items:center;padding:15px;z-index:10}
+.modal-content{background:white;padding:25px;border-radius:15px;width:100%;max-width:500px;max-height:90vh;overflow:auto}
+.modal-content h2{margin-bottom:18px}
+.modal-content input,.modal-content textarea,.modal-content select{width:100%;margin-bottom:13px}
+.modal-content textarea{height:150px;resize:vertical}
+.modal-buttons{display:flex;gap:10px;justify-content:flex-end}
+.ai-box{background:#edf2ff;padding:15px;border-radius:10px;margin:15px 0}
+.empty{text-align:center;padding:50px;color:#9099ad;grid-column:1/-1}
+@media(max-width:750px){
+.sidebar{width:75px;padding:15px 8px}
+.logo{font-size:12px}
+.nav{font-size:11px;text-align:center;padding:12px 3px}
+.sidebar h4{font-size:10px;margin:15px 0}
+.main{padding:17px}
+.stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<aside class="sidebar">
+<div class="logo">📝 PERSONAL NOTES</div>
+<div class="nav active" onclick="filterNotes('all',this)">🏠 Tất cả ghi chú</div>
+<div class="nav" onclick="filterNotes('favorite',this)">⭐ Yêu thích</div>
+<h4>DANH MỤC</h4>
+<div class="nav" onclick="filterNotes('Học tập',this)">📚 Học tập</div>
+<div class="nav" onclick="filterNotes('Công việc',this)">💼 Công việc</div>
+<div class="nav" onclick="filterNotes('Cá nhân',this)">👤 Cá nhân</div>
+<div class="nav" onclick="filterNotes('Ý tưởng',this)">💡 Ý tưởng</div>
+<div class="nav" onclick="filterNotes('Khác',this)">📁 Khác</div>
+</aside>
+
+<main class="main">
+<div class="header">
+<div>
+<h1>Quản lý ghi chú</h1>
+<p style="color:#9299aa;margin-top:8px">Không gian lưu trữ ý tưởng của bạn ✨</p>
+</div>
+<button class="primary" onclick="openModal()">+ Thêm ghi chú</button>
+</div>
+
+<section class="stats">
+<div class="stat">Tổng ghi chú<h2 id="total">0</h2></div>
+<div class="stat">Học tập<h2 id="study">0</h2></div>
+<div class="stat">Công việc<h2 id="work">0</h2></div>
+<div class="stat">Yêu thích<h2 id="fav">0</h2></div>
+</section>
+
+<div class="toolbar">
+<input id="search" placeholder="🔍 Tìm kiếm ghi chú..." oninput="render()">
+<select id="sort" onchange="render()">
+<option value="new">Mới nhất</option>
+<option value="old">Cũ nhất</option>
+<option value="title">Theo tiêu đề</option>
+</select>
+<button class="primary" onclick="openModal()">+ Tạo mới</button>
+</div>
+
+<div id="notes" class="notes"></div>
+</main>
+</div>
+
+<div class="modal" id="modal">
+<div class="modal-content">
+<h2 id="modalTitle">Thêm ghi chú mới</h2>
+<input id="title" placeholder="Tiêu đề ghi chú">
+<textarea id="content" placeholder="Nhập nội dung ghi chú..."></textarea>
+<select id="category">
+<option>Học tập</option>
+<option>Công việc</option>
+<option>Cá nhân</option>
+<option>Ý tưởng</option>
+<option>Khác</option>
+</select>
+<select id="priority">
+<option>Bình thường</option>
+<option>Quan trọng</option>
+<option>Khẩn cấp</option>
+</select>
+<label style="display:block;margin-bottom:15px">
+<input type="checkbox" id="favorite" style="width:auto">
+⭐ Đánh dấu yêu thích
+</label>
+
+<div class="ai-box">
+<strong>🤖 Trợ lý AI cơ bản</strong>
+<p style="margin:8px 0;color:#697187">Hỗ trợ tạo tiêu đề và tóm tắt nội dung ghi chú.</p>
+<button class="primary" onclick="suggestTitle()">Gợi ý tiêu đề</button>
+<button class="primary" onclick="summarize()">Tóm tắt</button>
+<p id="aiResult" style="margin-top:10px"></p>
+</div>
+
+<div class="modal-buttons">
+<button onclick="closeModal()">Hủy</button>
+<button class="primary" onclick="saveNote()">Lưu ghi chú</button>
+</div>
+</div>
+</div>
+
+<script>
+let notes = JSON.parse(localStorage.getItem("personalNotes")) || [];
+let currentFilter = "all";
+let editingId = null;
+
+const samples = [
+["Kế hoạch học tập CNTT 4.0","Hoàn thành Assignment, tìm hiểu xu hướng công nghệ và xây dựng ứng dụng cá nhân.","Học tập"],
+["Tìm hiểu trí tuệ nhân tạo","AI là công nghệ giúp máy tính thực hiện các nhiệm vụ cần trí thông minh như phân tích và xử lý dữ liệu.","Học tập"],
+["Google NotebookLM","Sử dụng NotebookLM để lưu trữ tài liệu, tìm kiếm thông tin và hỗ trợ học tập.","Học tập"],
+["Hoàn thành Assignment","Chuẩn bị báo cáo, giao diện ứng dụng, kiểm tra chức năng và hoàn thiện sản phẩm.","Công việc"],
+["Kế hoạch tuần này","Ôn tập bài học, hoàn thành bài tập và sắp xếp thời gian nghỉ ngơi.","Cá nhân"],
+["Ý tưởng ứng dụng","Xây dựng ứng dụng quản lý ghi chú có thể tìm kiếm và phân loại nội dung.","Ý tưởng"],
+["Học HTML","HTML được sử dụng để xây dựng cấu trúc của một trang web.","Học tập"],
+["Học CSS","CSS giúp thiết kế màu sắc, bố cục và giao diện trang web.","Học tập"],
+["Cải thiện bản thân","Rèn luyện kỹ năng giao tiếp, quản lý thời gian và tư duy logic.","Cá nhân"],
+["Mục tiêu tháng này","Hoàn thành Assignment CNTT 4.0 và nâng cao kỹ năng sử dụng công nghệ.","Cá nhân"]
+];
+
+if(notes.length===0){
+notes=samples.map((n,i)=>({
+id:Date.now()+i,
+title:n[0],
+content:n[1],
+category:n[2],
+priority:"Bình thường",
+favorite:false,
+date:new Date().toLocaleString("vi-VN")
+}));
+saveStorage();
+}
+
+function saveStorage(){
+localStorage.setItem("personalNotes",JSON.stringify(notes));
+}
+
+function updateStats(){
+document.getElementById("total").textContent=notes.length;
+document.getElementById("study").textContent=notes.filter(n=>n.category==="Học tập").length;
+document.getElementById("work").textContent=notes.filter(n=>n.category==="Công việc").length;
+document.getElementById("fav").textContent=notes.filter(n=>n.favorite).length;
+}
+
+function render(){
+let keyword=document.getElementById("search").value.toLowerCase();
+let sort=document.getElementById("sort").value;
+
+let list=notes.filter(n=>{
+let match=(n.title+" "+n.content).toLowerCase().includes(keyword);
+let category=currentFilter==="all" ||
+(currentFilter==="favorite"&&n.favorite) ||
+n.category===currentFilter;
+return match&&category;
+});
+
+if(sort==="new")list.sort((a,b)=>b.id-a.id);
+if(sort==="old")list.sort((a,b)=>a.id-b.id);
+if(sort==="title")list.sort((a,b)=>a.title.localeCompare(b.title,"vi"));
+
+document.getElementById("notes").innerHTML=list.length?list.map(n=>`
+<div class="note">
+<span class="category">${n.category}</span>
+<h3 style="margin-top:13px">${escapeHTML(n.title)}</h3>
+<p>${escapeHTML(n.content)}</p>
+<small>📅 ${escapeHTML(n.date)} | ${escapeHTML(n.priority)}</small>
+<div class="note-actions">
+<button onclick="editNote(${n.id})" style="background:#e9efff;color:#4169df">✏️ Sửa</button>
+<button onclick="toggleFavorite(${n.id})" style="background:#fff4dc;color:#b8860b">${n.favorite?"⭐":"☆"}</button>
+<button onclick="deleteNote(${n.id})" style="background:#ffe8e8;color:#df4545">🗑 Xóa</button>
+</div>
+</div>
+`).join(""):'<div class="empty">📭 Chưa có ghi chú phù hợp.</div>';
+
+updateStats();
+}
+
+function escapeHTML(str){
+return String(str).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#039;"
+}[c]));
+}
+
+function openModal(){
+editingId=null;
+document.getElementById("modalTitle").textContent="Thêm ghi chú mới";
+document.getElementById("title").value="";
+document.getElementById("content").value="";
+document.getElementById("category").value="Học tập";
+document.getElementById("priority").value="Bình thường";
+document.getElementById("favorite").checked=false;
+document.getElementById("aiResult").textContent="";
+document.getElementById("modal").style.display="flex";
+}
+
+function closeModal(){
+document.getElementById("modal").style.display="none";
+}
+
+function saveNote(){
+let title=document.getElementById("title").value.trim();
+let content=document.getElementById("content").value.trim();
+
+if(!title||!content){
+alert("Vui lòng nhập đầy đủ tiêu đề và nội dung!");
+return;
+}
+
+let data={
+title,
+content,
+category:document.getElementById("category").value,
+priority:document.getElementById("priority").value,
+favorite:document.getElementById("favorite").checked,
+date:new Date().toLocaleString("vi-VN")
+};
+
+if(editingId!==null){
+let index=notes.findIndex(n=>n.id===editingId);
+notes[index]={...notes[index],...data};
+}else{
+notes.push({id:Date.now(),...data});
+}
+
+saveStorage();
+render();
+closeModal();
+alert("Lưu ghi chú thành công!");
+}
+
+function editNote(id){
+let n=notes.find(n=>n.id===id);
+editingId=id;
+document.getElementById("modalTitle").textContent="Chỉnh sửa ghi chú";
+document.getElementById("title").value=n.title;
+document.getElementById("content").value=n.content;
+document.getElementById("category").value=n.category;
+document.getElementById("priority").value=n.priority;
+document.getElementById("favorite").checked=n.favorite;
+document.getElementById("aiResult").textContent="";
+document.getElementById("modal").style.display="flex";
+}
+
+function deleteNote(id){
+if(confirm("Bạn có chắc chắn muốn xóa ghi chú này?")){
+notes=notes.filter(n=>n.id!==id);
+saveStorage();
+render();
+}
+}
+
+function toggleFavorite(id){
+let n=notes.find(n=>n.id===id);
+n.favorite=!n.favorite;
+saveStorage();
+render();
+}
+
+function filterNotes(type,element){
+currentFilter=type;
+document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));
+element.classList.add("active");
+render();
+}
+
+function suggestTitle(){
+let content=document.getElementById("content").value.trim();
+if(!content)return alert("Hãy nhập nội dung trước!");
+let first=content.split(/[.!?\n]/)[0].trim();
+document.getElementById("title").value=first.slice(0,60)||"Ghi chú mới";
+document.getElementById("aiResult").textContent="Đã gợi ý tiêu đề dựa trên nội dung.";
+}
+
+function summarize(){
+let content=document.getElementById("content").value.trim();
+if(!content)return alert("Hãy nhập nội dung trước!");
+let sentences=content.split(/[.!?\n]+/).filter(s=>s.trim());
+let summary=sentences.slice(0,2).join(". ");
+document.getElementById("aiResult").textContent="Tóm tắt: "+summary;
+}
+
+render();
+</script>
+</body>
+</html>
